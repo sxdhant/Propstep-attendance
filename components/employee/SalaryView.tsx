@@ -43,7 +43,7 @@ export function EmployeeSalaryView() {
 
   const example = calculateSalary(SALARY_EXAMPLE, {
     ...policy,
-    divisorPolicy: "scheduled_working_days",
+    divisorPolicy: "calendar_days",
     halfDayUnits: 0.5,
   });
 
@@ -67,7 +67,7 @@ export function EmployeeSalaryView() {
           value={formatCurrency(currentRow?.figures.estimatedSalary ?? 0)}
           hint={
             currentRow
-              ? `${formatMonthYear(current.year, current.month)}: ${formatUnits(currentRow.figures.payableUnits)} payable units so far`
+              ? `${formatMonthYear(current.year, current.month)}: ${formatUnits(currentRow.figures.payableUnits)} paid days so far`
               : "No attendance yet"
           }
           icon={Wallet}
@@ -130,11 +130,12 @@ export function EmployeeSalaryView() {
           <div className="space-y-4 text-sm leading-relaxed text-muted-foreground">
             <div className="rounded-lg bg-muted/50 p-4 text-foreground">
               <p>
-                <span className="font-medium">Payable units</span> = approved full days + (approved half days ×{" "}
-                {formatUnits(policy.halfDayUnits)})
+                <span className="font-medium">Paid days</span> = approved full days + (approved half days ×{" "}
+                {formatUnits(policy.halfDayUnits)}) + comp-off days
+                {policy.divisorPolicy === "scheduled_working_days" ? "" : " + week offs + holidays"}
               </p>
               <p className="mt-2">
-                <span className="font-medium">Estimated salary</span> = monthly basic × payable units ÷ salary divisor
+                <span className="font-medium">Estimated salary</span> = monthly basic × paid days ÷ salary divisor
               </p>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
@@ -143,20 +144,19 @@ export function EmployeeSalaryView() {
                 Your company divides by <span className="font-medium text-foreground">{DIVISOR_POLICY_LABELS[policy.divisorPolicy].toLowerCase()}</span>
                 {policy.divisorPolicy === "fixed" ? ` (${policy.fixedDivisor})` : ""}.
               </li>
-              <li>Weekly offs and holidays are paid, because they are part of the monthly basic.</li>
+              <li>Week offs and holidays are paid. A day with nothing marked counts as absent.</li>
             </ul>
           </div>
 
           <div className="rounded-lg border p-4">
             <p className="text-xs font-medium text-muted-foreground">Worked example</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Basic {formatCurrency(SALARY_EXAMPLE.monthlyBasicSalary)}, {SALARY_EXAMPLE.scheduledWorkingDays} scheduled
-              days, {SALARY_EXAMPLE.approvedFullDays} approved full days and {SALARY_EXAMPLE.approvedHalfDays} approved
-              half day.
+              Basic {formatCurrency(SALARY_EXAMPLE.monthlyBasicSalary)}, a {SALARY_EXAMPLE.calendarDays}-day month,{" "}
+              {SALARY_EXAMPLE.approvedFullDays} days present, {SALARY_EXAMPLE.paidWeekOffs} week offs and 1 absence.
             </p>
             <p className="mt-3 text-sm text-foreground tabular-nums">
-              {SALARY_EXAMPLE.approvedFullDays} + ({SALARY_EXAMPLE.approvedHalfDays} × 0.5) ={" "}
-              <span className="font-semibold">{formatUnits(example.payableUnits)} units</span>
+              {SALARY_EXAMPLE.approvedFullDays} + {SALARY_EXAMPLE.paidWeekOffs} ={" "}
+              <span className="font-semibold">{formatUnits(example.payableUnits)} paid days</span>
             </p>
             <p className="mt-1 text-base font-semibold text-foreground tabular-nums">
               {formatCurrency(SALARY_EXAMPLE.monthlyBasicSalary)} × {formatUnits(example.payableUnits)} ÷ {example.divisor} ={" "}

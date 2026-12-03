@@ -105,7 +105,7 @@ export function FinalizeDialog({ row, open, onOpenChange }: RowDialogProps) {
         <DetailList
           items={[
             { label: "Employee", value: `${employee.fullName} (${employee.id})` },
-            { label: "Payable attendance units", value: formatUnits(figures.payableUnits) },
+            { label: "Paid days", value: formatUnits(figures.payableUnits) },
             { label: "Estimated salary", value: formatCurrency(figures.estimatedSalary) },
           ]}
         />

@@ -658,7 +658,8 @@ describeIf("API (live server)", () => {
       const line = (await emp.req("GET", "/api/payroll?year=2026&month=10")).json.data[0];
       expect(line.figures.approvedFullDays).toBe(2);
       expect(line.figures.approvedHalfDays).toBe(1);
-      expect(line.figures.payableUnits).toBe(2.5);
+      // Paid days = approved work plus the week offs and holidays in the month.
+      expect(line.figures.payableUnits).toBe(2.5 + line.figures.paidWeekOffs + line.figures.paidHolidays);
 
       const log = (await admin.req("GET", "/api/audit?limit=100&action=attendance.backfill")).json.data as Array<{ action: string }>;
       expect(log.length).toBeGreaterThan(0);

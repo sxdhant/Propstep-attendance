@@ -54,7 +54,7 @@ export function PayrollTable({ rows, onView, onFinalize, onMarkPaid, onReopen }:
           <TableHead className={NUM_HEAD}>
             <HeadWithHint label="Absent Days" hint="Absent, rejected and incomplete days: scheduled days that earn nothing." />
           </TableHead>
-          <TableHead className={NUM_HEAD}>Payable Attendance Units</TableHead>
+          <TableHead className={NUM_HEAD}>Paid Days</TableHead>
           <TableHead className={NUM_HEAD}>Estimated Salary</TableHead>
           <TableHead className={HEAD}>Payroll Status</TableHead>
           <StickyHead className={cn(HEAD, "text-right")}>Actions</StickyHead>

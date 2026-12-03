@@ -20,9 +20,9 @@ import type { DivisorPolicy } from "@/types/payroll";
 const FORM_ID = "salary-policy-form";
 
 const DIVISOR_CHOICES: Array<{ value: DivisorPolicy; title: string; hint: string }> = [
-  { value: "scheduled_working_days", title: "Scheduled working days", hint: "Recommended. Divides by the month's working days." },
-  { value: "calendar_days", title: "Calendar days", hint: "Divides by 28 to 31, whatever the month has." },
-  { value: "fixed", title: "Fixed divisor", hint: "Divides by the same number every month." },
+  { value: "scheduled_working_days", title: "Scheduled working days", hint: "Divides by the month's working days. Days off are left out on both sides." },
+  { value: "calendar_days", title: "Calendar days", hint: "Recommended. Divides by 28 to 31; week offs and holidays are paid days." },
+  { value: "fixed", title: "Fixed divisor", hint: "Divides by the same number every month; week offs and holidays are paid days." },
 ];
 
 export function SalaryPolicyForm() {
@@ -48,7 +48,7 @@ export function SalaryPolicyForm() {
 
   // The preview applies the unsaved choices to the brief's worked example, so the effect is visible before saving.
   const preview = calculateSalary(SALARY_EXAMPLE, {
-    divisorPolicy: policy.divisorPolicy ?? "scheduled_working_days",
+    divisorPolicy: policy.divisorPolicy ?? "calendar_days",
     fixedDivisor: Number.isFinite(policy.fixedDivisor) ? (policy.fixedDivisor as number) : 26,
     halfDayUnits: policy.halfDayUnits ?? 0.5,
     payDay: policy.payDay ?? 5,
@@ -170,9 +170,8 @@ export function SalaryPolicyForm() {
           <div className="rounded-lg bg-accent/60 p-4">
             <p className="text-xs font-medium text-accent-foreground">Preview with these settings</p>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              {SALARY_EXAMPLE.approvedFullDays} full days and {SALARY_EXAMPLE.approvedHalfDays} half day on a{" "}
-              {formatCurrency(SALARY_EXAMPLE.monthlyBasicSalary)} basic, in a month with {SALARY_EXAMPLE.scheduledWorkingDays}{" "}
-              working days and {SALARY_EXAMPLE.calendarDays} calendar days:
+              {SALARY_EXAMPLE.approvedFullDays} days present, {SALARY_EXAMPLE.paidWeekOffs} week offs and 1 absence on a{" "}
+              {formatCurrency(SALARY_EXAMPLE.monthlyBasicSalary)} basic, in a {SALARY_EXAMPLE.calendarDays}-day month:
             </p>
             <p className="mt-2 text-base font-semibold text-foreground tabular-nums">
               {formatCurrency(SALARY_EXAMPLE.monthlyBasicSalary)} × {formatUnits(preview.payableUnits)} ÷ {preview.divisor} ={" "}

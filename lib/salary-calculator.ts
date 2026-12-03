@@ -3,14 +3,15 @@ import type { DivisorPolicy, PayrollSnapshot, SalaryCalculation } from "@/types/
 import type { SalaryPolicy } from "@/types/settings";
 
 /**
- * Demonstration salary formula. This is the single place the calculation
- * lives, so the backend phase can replace it (or call a server endpoint)
- * without touching any component.
+ * The salary formula. This is the single place the calculation lives.
  *
- *   Payable Attendance Units = Approved Full Days + (Approved Half Days × half-day value)
- *   Estimated Salary         = Monthly Basic Salary × Payable Units ÷ Salary Divisor
+ *   Paid Days        = Approved Full Days + (Approved Half Days × half-day value)
+ *                      + Comp-off Days + Week Offs + Holidays
+ *   Estimated Salary = Monthly Basic Salary × Paid Days ÷ Salary Divisor (days in the month)
  *
- * Example: ₹30,000 × 22.5 ÷ 25 = ₹27,000 (22 full days, 1 half day, 25 scheduled days).
+ * With the "scheduled working days" divisor, week offs and holidays are left out of both sides.
+ *
+ * Example: ₹30,000 × 29 ÷ 30 = ₹29,000 (25 present, 4 week offs, 1 absence).
  */
 
 export const DIVISOR_POLICY_LABELS: Record<DivisorPolicy, string> = {
@@ -25,6 +26,8 @@ export interface SalaryInput {
   approvedHalfDays: number;
   /** Paid comp-off days taken. Counts as a full payable day each. */
   compOffDays?: number;
+  paidWeekOffs?: number;
+  paidHolidays?: number;
   scheduledWorkingDays: number;
   calendarDays: number;
 }
@@ -49,12 +52,14 @@ export function calculatePayableUnits(fullDays: number, halfDays: number, halfDa
 
 export function calculateSalary(input: SalaryInput, policy: SalaryPolicy): SalaryCalculation {
   const divisor = getSalaryDivisor(policy, input);
-  const payableUnits = calculatePayableUnits(
-    input.approvedFullDays,
-    input.approvedHalfDays,
-    policy.halfDayUnits,
-    input.compOffDays ?? 0,
-  );
+  // Days off are already outside a "scheduled working days" divisor, so adding them there would pay them twice.
+  const paysDaysOff = policy.divisorPolicy !== "scheduled_working_days";
+  const paidWeekOffs = paysDaysOff ? (input.paidWeekOffs ?? 0) : 0;
+  const paidHolidays = paysDaysOff ? (input.paidHolidays ?? 0) : 0;
+  const payableUnits =
+    calculatePayableUnits(input.approvedFullDays, input.approvedHalfDays, policy.halfDayUnits, input.compOffDays ?? 0) +
+    paidWeekOffs +
+    paidHolidays;
   const raw = (input.monthlyBasicSalary * payableUnits) / divisor;
   const cappedAtBasic = raw > input.monthlyBasicSalary;
 
@@ -67,6 +72,8 @@ export function calculateSalary(input: SalaryInput, policy: SalaryPolicy): Salar
     approvedFullDays: input.approvedFullDays,
     approvedHalfDays: input.approvedHalfDays,
     compOffDays: input.compOffDays ?? 0,
+    paidWeekOffs,
+    paidHolidays,
     halfDayUnits: policy.halfDayUnits,
     payableUnits,
     perDayRate: input.monthlyBasicSalary / divisor,
@@ -87,6 +94,8 @@ export function buildPayrollSnapshot(
       approvedFullDays: summary.approvedFullDays,
       approvedHalfDays: summary.approvedHalfDays,
       compOffDays: summary.compOffDays,
+      paidWeekOffs: summary.paidWeekOffs,
+      paidHolidays: summary.paidHolidays,
       scheduledWorkingDays: summary.scheduledWorkingDays,
       calendarDays: summary.calendarDays,
     },
@@ -106,8 +115,9 @@ export function buildPayrollSnapshot(
 /** The worked example from the product brief, kept as data so the UI can show it verbatim. */
 export const SALARY_EXAMPLE: SalaryInput = {
   monthlyBasicSalary: 30_000,
-  approvedFullDays: 22,
-  approvedHalfDays: 1,
-  scheduledWorkingDays: 25,
-  calendarDays: 31,
+  approvedFullDays: 25,
+  approvedHalfDays: 0,
+  paidWeekOffs: 4,
+  scheduledWorkingDays: 26,
+  calendarDays: 30,
 };

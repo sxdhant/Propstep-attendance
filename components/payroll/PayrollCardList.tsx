@@ -25,7 +25,7 @@ export function PayrollCardList({ rows, onView, onFinalize, onMarkPaid, onReopen
           ["Full days", figures.approvedFullDays],
           ["Half days", figures.approvedHalfDays],
           ["Absent days", figures.unpaidDays],
-          ["Payable units", formatUnits(figures.payableUnits)],
+          ["Paid days", formatUnits(figures.payableUnits)],
           ["Basic salary", formatCurrency(figures.monthlyBasicSalary)],
         ];
         return (

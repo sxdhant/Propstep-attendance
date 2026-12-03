@@ -86,7 +86,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     weeklyOffs: [],
   },
   salary: {
-    divisorPolicy: "scheduled_working_days",
+    divisorPolicy: "calendar_days",
     fixedDivisor: 26,
     halfDayUnits: 0.5,
     payDay: 5,

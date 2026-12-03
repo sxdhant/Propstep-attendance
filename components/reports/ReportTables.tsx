@@ -121,7 +121,7 @@ export function PayrollReportTable({ rows }: { rows: PayrollRow[] }) {
           <TableHead className={HEAD}>Employee</TableHead>
           <TableHead className={NUM_HEAD}>Basic salary</TableHead>
           <TableHead className={NUM_HEAD}>Approved days</TableHead>
-          <TableHead className={NUM_HEAD}>Payable units</TableHead>
+          <TableHead className={NUM_HEAD}>Paid days</TableHead>
           <TableHead className={NUM_HEAD}>Salary</TableHead>
           <TableHead className={HEAD}>Status</TableHead>
         </TableRow>

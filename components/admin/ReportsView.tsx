@@ -461,7 +461,7 @@ export function AdminReportsView() {
             <header className="px-5 pt-5 pb-4">
               <h2 className="text-base font-semibold text-foreground">Payroll lines</h2>
               <p className="text-sm text-muted-foreground">
-                {pluralize(report.payrollRows.length, "line")}. Payable units use {formatUnits(db.settings.salary.halfDayUnits)} per half day.
+                {pluralize(report.payrollRows.length, "line")}. Paid days use {formatUnits(db.settings.salary.halfDayUnits)} per half day.
               </p>
             </header>
             {report.payrollRows.length === 0 ? (

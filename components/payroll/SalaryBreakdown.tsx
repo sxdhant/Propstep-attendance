@@ -47,7 +47,7 @@ export function SalaryBreakdownBody({ figures }: { figures: PayrollSnapshot }) {
   return (
     <div className="space-y-5">
       <div className="rounded-lg bg-accent/60 p-4">
-        <p className="text-xs font-medium text-accent-foreground">Monthly basic × payable units ÷ divisor</p>
+        <p className="text-xs font-medium text-accent-foreground">Monthly basic × paid days ÷ divisor</p>
         <p className="mt-1 text-base font-semibold text-foreground tabular-nums sm:text-lg">
           {formatCurrency(figures.monthlyBasicSalary)} × {formatUnits(figures.payableUnits)} ÷ {figures.divisor} ={" "}
           <span className="text-primary">{formatCurrency(figures.estimatedSalary)}</span>
@@ -77,7 +77,9 @@ export function SalaryBreakdownBody({ figures }: { figures: PayrollSnapshot }) {
         {(figures.compOffDays ?? 0) > 0 && (
           <LedgerRow label="Comp-off days (paid, taken)" value={figures.compOffDays} note="A paid day off earned by working on a holiday" />
         )}
-        <LedgerRow label="Payable attendance units" value={formatUnits(figures.payableUnits)} />
+        {(figures.paidWeekOffs ?? 0) > 0 && <LedgerRow label="Week offs (paid)" value={figures.paidWeekOffs} />}
+        {(figures.paidHolidays ?? 0) > 0 && <LedgerRow label="Holidays (paid)" value={figures.paidHolidays} />}
+        <LedgerRow label="Paid days" value={formatUnits(figures.payableUnits)} />
       </div>
 
       <div className="border-t pt-4">

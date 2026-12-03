@@ -280,6 +280,9 @@ export interface AttendanceBuckets {
   compOffDays: number;
   /** Comp-off earned this month by working on holidays (not paid again as work). */
   compOffEarned: number;
+  /** Week offs and holidays reached so far while employed: paid days off. */
+  paidWeekOffs: number;
+  paidHolidays: number;
   /** Minutes on records that were not rejected, including a session still open today. */
   workedMinutes: number;
   lateArrivals: number;
@@ -297,6 +300,8 @@ export function bucketEntries(entries: DayEntry[], ctx: AttendanceContext): Atte
     absentDays: 0,
     compOffDays: 0,
     compOffEarned: 0,
+    paidWeekOffs: 0,
+    paidHolidays: 0,
     workedMinutes: 0,
     lateArrivals: 0,
     expectedDays: 0,
@@ -304,6 +309,11 @@ export function bucketEntries(entries: DayEntry[], ctx: AttendanceContext): Atte
 
   for (const entry of entries) {
     const record = entry.record;
+    // A comp-off day is counted on its own below. Work on a company week off is counted as work, not twice.
+    if (entry.isEmployed && entry.date <= ctx.today && !entry.compOff) {
+      if (entry.kind === "holiday") buckets.paidHolidays += 1;
+      else if (entry.kind === "weekly_off" && !record) buckets.paidWeekOffs += 1;
+    }
     if (entry.compOff) {
       buckets.compOffDays += 1;
       buckets.expectedDays += 1;

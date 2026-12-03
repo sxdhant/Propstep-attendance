@@ -16,9 +16,12 @@ export interface SalaryCalculation {
   approvedHalfDays: number;
   /** Paid comp-off days taken (each counts as one payable day). Absent on older records. */
   compOffDays?: number;
+  /** Paid week offs and holidays. Absent on older records. */
+  paidWeekOffs?: number;
+  paidHolidays?: number;
   /** Payable value of one half day (0.5 by default). */
   halfDayUnits: number;
-  /** Approved full days + approved half days × halfDayUnits. */
+  /** Paid days: approved work, comp-off, week offs and holidays. */
   payableUnits: number;
   /** Basic salary ÷ divisor. */
   perDayRate: number;

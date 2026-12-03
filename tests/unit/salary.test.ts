@@ -6,12 +6,14 @@ import { calculateSalary, SALARY_EXAMPLE } from "@/lib/salary-calculator";
 import type { Employee } from "@/types/employee";
 
 const policy = DEFAULT_SETTINGS.salary;
+const workingDayPolicy = { ...policy, divisorPolicy: "scheduled_working_days" as const };
 
 describe("salary calculation", () => {
-  it("matches the worked example: 30,000 x 22.5 / 25 = 27,000", () => {
+  it("matches the worked example: 30,000 x 29 / 30 = 29,000, week offs paid", () => {
     const result = calculateSalary(SALARY_EXAMPLE, policy);
-    expect(result.payableUnits).toBe(22.5);
-    expect(result.estimatedSalary).toBe(27_000);
+    expect(result.payableUnits).toBe(29);
+    expect(result.divisor).toBe(30);
+    expect(result.estimatedSalary).toBe(29_000);
     expect(result.cappedAtBasic).toBe(false);
   });
 
@@ -22,14 +24,42 @@ describe("salary calculation", () => {
   });
 
   it("survives a month with no scheduled days (no division by zero)", () => {
-    const result = calculateSalary({ ...SALARY_EXAMPLE, scheduledWorkingDays: 0, approvedFullDays: 0, approvedHalfDays: 0 }, policy);
+    const result = calculateSalary({ ...SALARY_EXAMPLE, scheduledWorkingDays: 0, approvedFullDays: 0, approvedHalfDays: 0 }, workingDayPolicy);
     expect(Number.isFinite(result.estimatedSalary)).toBe(true);
     expect(result.divisor).toBe(1);
   });
 
   it("honours the divisor policy", () => {
-    expect(calculateSalary(SALARY_EXAMPLE, { ...policy, divisorPolicy: "calendar_days" }).divisor).toBe(31);
+    expect(calculateSalary(SALARY_EXAMPLE, { ...policy, divisorPolicy: "calendar_days" }).divisor).toBe(30);
     expect(calculateSalary(SALARY_EXAMPLE, { ...policy, divisorPolicy: "fixed", fixedDivisor: 26 }).divisor).toBe(26);
+  });
+});
+
+describe("paid days off", () => {
+  const employee = { id: "E1", joiningDate: "2026-11-01" } as Employee;
+  const ctx = { today: "2026-12-03", nowMs: Date.parse("2026-12-03T12:00:00Z"), policy: DEFAULT_SETTINGS.attendance, holidays: { "2026-11-11": "Diwali" } };
+  const rec = (day: number, status: string) => {
+    const date = `2026-11-${String(day).padStart(2, "0")}`;
+    return [`E1_${date}`, { id: `E1_${date}`, employeeId: "E1", date, checkIn: null, checkOut: null, status, approval: status === "week_off" ? "not_required" : "approved" }];
+  };
+
+  it("pays week offs and holidays out of the days in the month; a blank day is not paid", async () => {
+    const { summarizeMonth } = await import("@/lib/attendance-utils");
+    const { buildPayrollSnapshot } = await import("@/lib/salary-calculator");
+    // 30 days: 1 holiday, 4 week offs, 1 blank day, 24 present.
+    const entries = [];
+    for (let d = 1; d <= 30; d++) {
+      if (d === 11 || d === 30) continue;
+      entries.push(rec(d, [3, 10, 17, 24].includes(d) ? "week_off" : "present"));
+    }
+    const snapshot = buildPayrollSnapshot(30_000, summarizeMonth(employee, Object.fromEntries(entries), 2026, 11, ctx), policy);
+    expect(snapshot).toMatchObject({ paidWeekOffs: 4, paidHolidays: 1, approvedFullDays: 24, payableUnits: 29, divisor: 30, estimatedSalary: 29_000 });
+  });
+
+  it("does not pay holidays before joining or after leaving", async () => {
+    const { summarizeMonth } = await import("@/lib/attendance-utils");
+    expect(summarizeMonth({ ...employee, joiningDate: "2026-11-12" }, {}, 2026, 11, ctx).paidHolidays).toBe(0);
+    expect(summarizeMonth({ ...employee, deactivatedOn: "2026-11-10" }, {}, 2026, 11, ctx).paidHolidays).toBe(0);
   });
 });
 
@@ -138,7 +168,7 @@ describe("comp-off", () => {
     expect(summary.compOffEarned).toBe(1);
     expect(summary.compOffDays).toBe(1);
     expect(summary.absentDays).toBe(0);
-    const snapshot = buildPayrollSnapshot(30000, summary, DEFAULT_SETTINGS.salary);
+    const snapshot = buildPayrollSnapshot(30000, summary, workingDayPolicy);
     expect(snapshot.compOffDays).toBe(1);
     // 29 worked days + 1 comp-off day = 30 payable units over 30 scheduled days (31 minus the holiday): full salary.
     expect(snapshot.payableUnits).toBe(30);

@@ -684,6 +684,32 @@ describeIf("API (live server)", () => {
       await db.query("DELETE FROM attendance WHERE id = $1", [`${id}_2026-10-29`]);
     });
 
+    it("lets only an administrator edit a day's status and times", async () => {
+      const url = `/api/attendance/${id}_${days[0]}`;
+      const change = { status: "half_day", checkIn: "10:00", checkOut: "14:30", reason: "Left early that day" };
+      expect((await emp.req("PATCH", url, change)).status).toBe(403);
+      expect((await admin.req("PATCH", url, { ...change, checkOut: "09:00" })).status).toBe(422);
+      expect((await admin.req("PATCH", url, { ...change, reason: "" })).status).toBe(422);
+
+      const saved = (await admin.req("PATCH", url, change)).json.data;
+      expect(saved).toMatchObject({ status: "half_day", approval: "approved" });
+      expect(saved.checkIn).toContain("T10:00");
+      expect(saved.checkOut).toContain("T14:30");
+
+      const absent = (await admin.req("PATCH", url, { status: "absent", reason: "Did not come in" })).json.data;
+      expect(absent.status).toBe("absent");
+      expect(absent.checkIn).toBeNull();
+
+      await db.query("INSERT INTO payroll (id, employee_id, data) VALUES ($1,$2,$3)", [
+        `${id}_2026-10`, id, JSON.stringify({ id: `${id}_2026-10`, employeeId: id, year: 2026, month: 10, status: "finalized" }),
+      ]);
+      expect((await admin.req("PATCH", url, change)).status).toBe(409);
+      await db.query("DELETE FROM payroll WHERE id = $1", [`${id}_2026-10`]);
+
+      const log = (await admin.req("GET", "/api/audit?limit=10&action=attendance.corrected")).json.data as unknown[];
+      expect(log.length).toBeGreaterThan(0);
+    });
+
     it("is frozen once the month's payroll is finalized", async () => {
       await db.query("INSERT INTO payroll (id, employee_id, data) VALUES ($1,$2,$3)", [
         `${id}_2026-10`, id, JSON.stringify({ id: `${id}_2026-10`, employeeId: id, year: 2026, month: 10, status: "finalized" }),

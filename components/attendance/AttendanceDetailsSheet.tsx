@@ -3,12 +3,14 @@
 import { CalendarOff, CircleCheck, CircleX, Clock, LogIn, LogOut, PartyPopper, UserX } from "lucide-react";
 import type { ReactNode } from "react";
 import { ApprovalStatusBadge, AttendanceStatusBadge } from "@/components/attendance/AttendanceStatusBadge";
+import { CorrectDayForm } from "@/components/attendance/CorrectDayForm";
 import { DetailList } from "@/components/shared/DetailList";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAppData } from "@/hooks/use-app-data";
 import { describeIncomplete, type DayEntry } from "@/lib/attendance-utils";
 import { formatDateTime, formatDuration, formatTime, formatWeekday, formatDate } from "@/lib/format";
+import { isPayrollLocked, payrollId } from "@/lib/payroll-utils";
 import { ATTENDANCE_STATUS_META } from "@/lib/status-config";
 import { cn } from "@/lib/utils";
 import type { Employee } from "@/types/employee";
@@ -76,10 +78,14 @@ function NoRecordNote({ entry }: { entry: DayEntry }) {
 
 /** Everything known about one day, for the employee and for the admin reviewing it. */
 export function AttendanceDetailsSheet({ entry, employee, open, onOpenChange }: AttendanceDetailsSheetProps) {
-  const { db } = useAppData();
+  const { db, role } = useAppData();
   const record = entry?.record ?? null;
   const policy = db.settings.attendance;
   const reviewer = record?.reviewedBy ? db.admins.find((a) => a.id === record.reviewedBy)?.fullName : undefined;
+
+  const locked = record
+    ? isPayrollLocked(db.payroll[payrollId(record.employeeId, Number(record.date.slice(0, 4)), Number(record.date.slice(5, 7)))])
+    : false;
 
   const events: TimelineEvent[] = [];
   if (record?.checkIn) {
@@ -227,6 +233,13 @@ export function AttendanceDetailsSheet({ entry, employee, open, onOpenChange }: 
                   </section>
                 </>
               )}
+              {role === "admin" &&
+                record &&
+                (locked ? (
+                  <p className="text-sm text-muted-foreground">Payroll for this month is finalized. Reopen it to edit this day.</p>
+                ) : (
+                  <CorrectDayForm key={record.id} record={record} onSaved={() => onOpenChange(false)} />
+                ))}
               <p className="text-xs text-muted-foreground">All times are shown in India Standard Time.</p>
             </div>
           </>

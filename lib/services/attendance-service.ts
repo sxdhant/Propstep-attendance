@@ -39,6 +39,16 @@ export function reviewAttendance(input: ReviewInput): Promise<ServiceResult<Atte
   return call("POST", `/api/attendance/${encodeURIComponent(input.recordId)}/review`, body);
 }
 
+export type CorrectionStatus = "present" | "half_day" | "absent";
+
+/** Admin edit of an existing day. Times are `HH:mm` in company time. */
+export function correctAttendance(
+  recordId: string,
+  input: { status: CorrectionStatus; checkIn?: string; checkOut?: string; reason: string },
+): Promise<ServiceResult<AttendanceRecord>> {
+  return call("PATCH", `/api/attendance/${encodeURIComponent(recordId)}`, input);
+}
+
 /* -------------------------------- backfill -------------------------------- */
 
 export interface BackfillRowResult {

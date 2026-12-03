@@ -331,6 +331,31 @@ describeIf("API (live server)", () => {
       expect((await admin.req("PATCH", `/api/employees/${id}`, { status: "active" })).json.data.status).toBe("active");
     });
 
+    it("deactivates an account automatically after the last working day", async () => {
+      const patch = (body: object) => admin.req("PATCH", `/api/employees/${id}`, body);
+      const live = new Client();
+      await live.login(email, "Another-Strong-Pass-9");
+
+      // The day passes while the employee is still signed in: their next request is refused.
+      await db.query("UPDATE employees SET last_working_day = '2026-06-30' WHERE id = $1", [id]);
+      expect((await live.req("GET", "/api/auth/me")).status).toBe(401);
+      expect((await new Client().login(email, "Another-Strong-Pass-9")).status).toBe(403);
+      const gone = (await admin.req("GET", `/api/employees/${id}`)).json.data;
+      expect(gone.status).toBe("inactive");
+      expect(gone.deactivatedOn).toBe("2026-06-30");
+
+      expect((await patch({ status: "active" })).status).toBe(409);
+      expect((await patch({ status: "active", lastWorkingDay: null })).json.data.status).toBe("active");
+
+      // Saving a past date deactivates straight away.
+      const saved = (await patch({ lastWorkingDay: "2026-07-15" })).json.data;
+      expect(saved.status).toBe("inactive");
+      expect(saved.deactivatedOn).toBe("2026-07-15");
+
+      expect((await patch({ status: "active", lastWorkingDay: null })).json.data.status).toBe("active");
+      expect((await new Client().login(email, "Another-Strong-Pass-9")).json.ok).toBe(true);
+    });
+
     it("lets an administrator reset an employee's password, and nobody else", async () => {
       const live = new Client();
       await live.login(email, "Another-Strong-Pass-9");

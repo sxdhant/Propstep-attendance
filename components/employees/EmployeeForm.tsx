@@ -171,7 +171,7 @@ function EmployeeFormBody({ employee, onDone }: { employee: Employee | null; onD
                   {fieldState.invalid ? (
                     <FieldError errors={[fieldState.error]} />
                   ) : (
-                    <FieldDescription>Only administrators can see this. Leave empty if the employee isn&apos;t leaving.</FieldDescription>
+                    <FieldDescription>Only administrators can see this. The account is deactivated automatically the day after. Leave empty if the employee isn&apos;t leaving.</FieldDescription>
                   )}
                 </Field>
               )}

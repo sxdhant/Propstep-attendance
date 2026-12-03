@@ -5,6 +5,7 @@ import { audit } from "@/lib/server/audit";
 import { query, queryOne, transaction } from "@/lib/server/db";
 import { env } from "@/lib/server/env";
 import { decryptSecret, encryptSecret } from "@/lib/server/crypto";
+import { deactivateDeparted } from "@/lib/server/departures";
 import { mailPasswordReset } from "@/lib/server/mail-templates";
 import { checkPasswordPolicy, hashPassword, verifyAgainstDummy, verifyPassword } from "@/lib/server/passwords";
 import { getRequestInfo } from "@/lib/server/request";
@@ -130,6 +131,7 @@ export async function signIn(emailInput: string, password: string): Promise<Sign
     return { ok: false, status: 429, error: `Too many failed attempts. Try again in ${ATTEMPT_WINDOW_MIN} minutes.` };
   }
 
+  await deactivateDeparted();
   const user = await queryOne<UserRow>("SELECT * FROM users WHERE lower(email) = $1", [email]);
   const valid = user ? await verifyPassword(password, user.password_hash) : (await verifyAgainstDummy(password), false);
   if (!user || !valid) {
@@ -275,6 +277,7 @@ export async function signOut() {
 export async function getCurrentUser(): Promise<AuthUser | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
+  await deactivateDeparted();
 
   const row = await queryOne<{
     session_id: string;

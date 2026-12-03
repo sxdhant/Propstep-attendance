@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { toDateKey } from "@/lib/date-utils";
 import { audit } from "@/lib/server/audit";
 import { query, queryOne, transaction } from "@/lib/server/db";
 import { csrfGuard, failure, readJson, requireUser, success } from "@/lib/server/http";
@@ -46,6 +47,12 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/employees/
       const taken = await queryOne("SELECT 1 FROM users WHERE lower(email) = $1", [next.email.toLowerCase()], tx);
       if (taken) return failure("That email address already belongs to another account.", 409);
     }
+    // A last working day in the past means the account is off; it can't be switched back on until that date changes.
+    const departed = !!next.lastWorkingDay && next.lastWorkingDay < toDateKey(new Date());
+    if (departed && current.status === "inactive" && parsed.data.status === "active") {
+      return failure("The last working day has passed. Clear or change it to reactivate this account.", 409);
+    }
+    if (departed) next.status = "inactive";
     const inactive = next.status === "inactive";
 
     if (parsed.data.joiningDate && parsed.data.joiningDate !== current.joiningDate) {
@@ -73,9 +80,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/employees/
 
     await query(
       `UPDATE employees SET full_name=$1, phone=$2, department=$3, designation=$4, monthly_basic_salary=$5, status=$6, email=$8, joining_date=$9,
-         deactivated_on = CASE WHEN $6 = 'inactive' THEN COALESCE(deactivated_on, current_date) ELSE NULL END
+         deactivated_on = CASE WHEN $6 = 'inactive' THEN COALESCE(deactivated_on, $10::date, current_date) ELSE NULL END
        WHERE id=$7`,
-      [next.fullName, next.phone, next.department, next.designation, next.monthlyBasicSalary, next.status, id, next.email, next.joiningDate],
+      [next.fullName, next.phone, next.department, next.designation, next.monthlyBasicSalary, next.status, id, next.email, next.joiningDate, departed ? next.lastWorkingDay : null],
       tx,
     );
     await query("UPDATE users SET email = $1 WHERE role='employee' AND ref_id = $2", [next.email, id], tx);

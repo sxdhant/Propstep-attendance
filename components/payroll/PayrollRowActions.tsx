@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, Eye, Lock } from "lucide-react";
+import { BadgeCheck, Eye, Lock, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDate } from "@/lib/format";
@@ -12,12 +12,13 @@ interface PayrollRowActionsProps {
   onView: (row: PayrollRow) => void;
   onFinalize: (row: PayrollRow) => void;
   onMarkPaid: (row: PayrollRow) => void;
+  onReopen: (row: PayrollRow) => void;
   /** Stretch the primary button across the available width (used on phones). */
   fill?: boolean;
 }
 
 /** Breakdown plus the one next step for a payroll line: finalize it, pay it, or see that it is paid. */
-export function PayrollRowActions({ row, onView, onFinalize, onMarkPaid, fill = false }: PayrollRowActionsProps) {
+export function PayrollRowActions({ row, onView, onFinalize, onMarkPaid, onReopen, fill = false }: PayrollRowActionsProps) {
   const { employee } = row;
   const primary = cn(fill ? "flex-1" : "min-w-[6.5rem]");
 
@@ -44,6 +45,23 @@ export function PayrollRowActions({ row, onView, onFinalize, onMarkPaid, fill = 
           <BadgeCheck className="size-3.5 text-green-600" aria-hidden />
           {row.record?.paidAt ? `Paid ${formatDate(row.record.paidAt.slice(0, 10), "short")}` : "Paid"}
         </span>
+      )}
+      {row.status === "finalized" && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant={fill ? "outline" : "ghost"}
+              size={fill ? "sm" : "icon-sm"}
+              aria-label={`Reopen payroll for ${employee.fullName}`}
+              onClick={() => onReopen(row)}
+            >
+              <Undo2 className="size-4" aria-hidden />
+              {fill && "Reopen"}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Reopen (back to draft)</TooltipContent>
+        </Tooltip>
       )}
       {row.status === "finalized" && (
         <Button type="button" size="sm" className={primary} onClick={() => onMarkPaid(row)}>

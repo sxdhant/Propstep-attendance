@@ -18,6 +18,7 @@ export const NOTIFICATION_META: Record<NotificationType, { icon: LucideIcon; ton
   attendance_submitted: { icon: Clock, tone: "orange", label: "Attendance" },
   attendance_reminder: { icon: TriangleAlert, tone: "yellow", label: "Attendance" },
   payroll_finalized: { icon: Lock, tone: "blue", label: "Payroll" },
+  payroll_reopened: { icon: Lock, tone: "orange", label: "Payroll" },
   payroll_paid: { icon: BadgeCheck, tone: "green", label: "Payroll" },
   policy_update: { icon: Megaphone, tone: "blue", label: "Announcement" },
   holiday: { icon: PartyPopper, tone: "violet", label: "Holiday" },

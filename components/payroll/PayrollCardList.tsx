@@ -11,10 +11,11 @@ interface PayrollCardListProps {
   onView: (row: PayrollRow) => void;
   onFinalize: (row: PayrollRow) => void;
   onMarkPaid: (row: PayrollRow) => void;
+  onReopen: (row: PayrollRow) => void;
 }
 
 /** The payroll table reshaped for phones: the salary and status first, the working underneath. */
-export function PayrollCardList({ rows, onView, onFinalize, onMarkPaid }: PayrollCardListProps) {
+export function PayrollCardList({ rows, onView, onFinalize, onMarkPaid, onReopen }: PayrollCardListProps) {
   return (
     <ul className="divide-y">
       {rows.map((row) => {
@@ -62,7 +63,7 @@ export function PayrollCardList({ rows, onView, onFinalize, onMarkPaid }: Payrol
               ))}
             </dl>
 
-            <PayrollRowActions row={row} onView={onView} onFinalize={onFinalize} onMarkPaid={onMarkPaid} fill />
+            <PayrollRowActions row={row} onView={onView} onFinalize={onFinalize} onMarkPaid={onMarkPaid} onReopen={onReopen} fill />
           </li>
         );
       })}

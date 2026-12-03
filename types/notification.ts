@@ -7,6 +7,7 @@ export type NotificationType =
   | "attendance_reminder"
   | "payroll_finalized"
   | "payroll_paid"
+  | "payroll_reopened"
   | "policy_update"
   | "holiday";
 

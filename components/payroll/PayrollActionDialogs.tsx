@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BadgeCheck, Lock, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Lock, TriangleAlert, Undo2 } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -13,7 +13,7 @@ import { useAction } from "@/hooks/use-action";
 import { useAppData } from "@/hooks/use-app-data";
 import { monthEnd, monthOf } from "@/lib/date-utils";
 import { formatCurrency, formatDateTime, formatMonthYear, formatUnits, pluralize } from "@/lib/format";
-import { finalizeAllDrafts, finalizePayroll, markPayrollPaid } from "@/lib/services/payroll-service";
+import { finalizeAllDrafts, finalizePayroll, markPayrollPaid, reopenPayroll } from "@/lib/services/payroll-service";
 import { paymentSchema, type PaymentValues } from "@/lib/validation/schemas";
 import { toIstTimestamp } from "@/lib/date-utils";
 import type { PayrollRow } from "@/types/payroll";
@@ -35,6 +35,37 @@ function MonthInProgressNote({ year, month }: { year: number; month: number }) {
         {formatMonthYear(year, month)} isn&apos;t over yet, so only attendance approved so far is included.
       </AlertDescription>
     </Alert>
+  );
+}
+
+export function ReopenDialog({ row, open, onOpenChange }: RowDialogProps) {
+  const [run, pending] = useAction(reopenPayroll);
+  if (!row) return null;
+
+  const { employee, year, month } = row;
+  const label = formatMonthYear(year, month);
+
+  const reopen = async () => {
+    const result = await run({ employeeId: employee.id, year, month });
+    if (!result.ok) {
+      toast.error("Couldn't reopen payroll", { description: result.error });
+      return;
+    }
+    toast.success("Payroll reopened", { description: `${employee.fullName}, ${label} is a draft again.` });
+    onOpenChange(false);
+  };
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Reopen payroll"
+      description={`This puts ${employee.fullName}'s ${label} salary back to draft. The finalized figures are discarded and recalculated from attendance, which you can edit again. ${employee.fullName} is told.`}
+      icon={Undo2}
+      confirmLabel="Reopen Payroll"
+      pending={pending}
+      onConfirm={reopen}
+    />
   );
 }
 

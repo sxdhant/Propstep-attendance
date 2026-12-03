@@ -3,7 +3,7 @@
 import { CalendarClock, Download, Info, Lock, RefreshCw, ReceiptIndianRupee, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { FinalizeAllDialog, FinalizeDialog, MarkPaidDialog } from "@/components/payroll/PayrollActionDialogs";
+import { FinalizeAllDialog, FinalizeDialog, MarkPaidDialog, ReopenDialog } from "@/components/payroll/PayrollActionDialogs";
 import { PayrollCardList } from "@/components/payroll/PayrollCardList";
 import { PayrollSummary } from "@/components/payroll/PayrollSummary";
 import { PayrollTable } from "@/components/payroll/PayrollTable";
@@ -28,7 +28,7 @@ import type { PayrollRow } from "@/types/payroll";
 
 type StatusFilter = "all" | "not_generated" | "draft" | "finalized" | "paid";
 
-type RowDialog = { kind: "view" | "finalize" | "paid"; key: string; open: boolean };
+type RowDialog = { kind: "view" | "finalize" | "paid" | "reopen"; key: string; open: boolean };
 
 const rowKey = (row: PayrollRow) => `${row.employee.id}-${row.year}-${row.month}`;
 
@@ -210,6 +210,7 @@ export function AdminPayrollView() {
                 onView={(row) => open("view", row)}
                 onFinalize={(row) => open("finalize", row)}
                 onMarkPaid={(row) => open("paid", row)}
+                onReopen={(row) => open("reopen", row)}
               />
             </div>
             <div className="md:hidden">
@@ -218,6 +219,7 @@ export function AdminPayrollView() {
                 onView={(row) => open("view", row)}
                 onFinalize={(row) => open("finalize", row)}
                 onMarkPaid={(row) => open("paid", row)}
+                onReopen={(row) => open("reopen", row)}
               />
             </div>
           </div>
@@ -226,6 +228,7 @@ export function AdminPayrollView() {
 
       <SalaryBreakdown row={dialogRow} open={dialog?.kind === "view" && dialog.open} onOpenChange={setOpen} showEmployee />
       <FinalizeDialog row={dialogRow} open={dialog?.kind === "finalize" && dialog.open} onOpenChange={setOpen} />
+      <ReopenDialog row={dialogRow} open={dialog?.kind === "reopen" && dialog.open} onOpenChange={setOpen} />
       <MarkPaidDialog row={dialogRow} open={dialog?.kind === "paid" && dialog.open} onOpenChange={setOpen} />
       <FinalizeAllDialog
         year={activePeriod.year}

@@ -46,6 +46,12 @@ export async function finalizeAllDrafts(input: MonthInput): Promise<ServiceResul
   return result.ok ? { ok: true, data: { count: result.data.count, total: result.data.total } } : result;
 }
 
+/** Puts a finalized (not yet paid) line back to draft. */
+export function reopenPayroll(input: MonthInput & { employeeId: string }): Promise<ServiceResult<PayrollRecord>> {
+  const id = `${input.employeeId}_${input.year}-${String(input.month).padStart(2, "0")}`;
+  return call("POST", `/api/payroll/${encodeURIComponent(id)}/reopen`);
+}
+
 export function markPayrollPaid(
   input: MonthInput & { employeeId: string; reference: string },
 ): Promise<ServiceResult<PayrollRecord>> {

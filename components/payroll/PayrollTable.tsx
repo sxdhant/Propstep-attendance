@@ -17,6 +17,7 @@ interface PayrollTableProps {
   /** Generating is required before a line can be finalized. */
   onFinalize: (row: PayrollRow) => void;
   onMarkPaid: (row: PayrollRow) => void;
+  onReopen: (row: PayrollRow) => void;
 }
 
 const HEAD = "h-10 px-3 text-xs leading-tight font-medium whitespace-normal text-muted-foreground";
@@ -39,7 +40,7 @@ function HeadWithHint({ label, hint }: { label: string; hint: string }) {
   );
 }
 
-export function PayrollTable({ rows, onView, onFinalize, onMarkPaid }: PayrollTableProps) {
+export function PayrollTable({ rows, onView, onFinalize, onMarkPaid, onReopen }: PayrollTableProps) {
   return (
     <Table className="min-w-[1100px] text-[0.8125rem]">
       <TableHeader className="bg-muted/40">
@@ -90,7 +91,7 @@ export function PayrollTable({ rows, onView, onFinalize, onMarkPaid }: PayrollTa
                 <PayrollStatusBadge status={row.status} />
               </TableCell>
               <StickyCell className={CELL}>
-                <PayrollRowActions row={row} onView={onView} onFinalize={onFinalize} onMarkPaid={onMarkPaid} />
+                <PayrollRowActions row={row} onView={onView} onFinalize={onFinalize} onMarkPaid={onMarkPaid} onReopen={onReopen} />
               </StickyCell>
             </TableRow>
           );

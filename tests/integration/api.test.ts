@@ -447,9 +447,18 @@ describeIf("API (live server)", () => {
       const finalized = await admin.req("POST", "/api/payroll/finalize", { year, month });
       expect(finalized.json.data.count).toBeGreaterThan(0);
       expect((await admin.req("POST", "/api/payroll/finalize", { year, month })).status).toBe(409);
+      // A mistaken finalization can be undone by an admin, then finalized again.
+      expect((await emp.req("POST", `/api/payroll/${pid}/reopen`)).status).toBe(403);
+      const reopened = await admin.req("POST", `/api/payroll/${pid}/reopen`);
+      expect(reopened.json.data.status).toBe("draft");
+      expect(reopened.json.data.snapshot).toBeUndefined();
+      expect((await admin.req("POST", `/api/payroll/${pid}/reopen`)).status).toBe(409);
+      expect((await admin.req("POST", "/api/payroll/finalize", { year, month, employeeId: "EMP-1001" })).json.ok).toBe(true);
       expect((await admin.req("POST", `/api/payroll/${pid}/pay`, { reference: "a b" })).status).toBe(400);
       expect((await admin.req("POST", `/api/payroll/${pid}/pay`, { reference: "UTR12345" })).json.data.status).toBe("paid");
       expect((await admin.req("POST", `/api/payroll/${pid}/pay`, { reference: "UTR12345" })).status).toBe(409);
+
+      expect((await admin.req("POST", `/api/payroll/${pid}/reopen`)).status).toBe(409); // paid stays locked
 
       // The finalized month is frozen for attendance changes.
       const checkIn = await emp.req("POST", "/api/attendance/check-in");

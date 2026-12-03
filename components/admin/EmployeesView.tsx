@@ -3,6 +3,7 @@
 import { Power, PowerOff, UserPlus, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { EmployeeCalendar } from "@/components/admin/EmployeeCalendar";
 import { EmployeeCardList } from "@/components/employees/EmployeeCardList";
 import { EmployeeForm } from "@/components/employees/EmployeeForm";
 import { EmployeeProfileDialog } from "@/components/employees/EmployeeProfileDialog";
@@ -23,13 +24,11 @@ import type { Employee } from "@/types/employee";
 
 const PAGE_SIZE = 8;
 
-type StatusFilter = "all" | "active" | "inactive";
-
 export function AdminEmployeesView() {
   const { db } = useAppData();
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("all");
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [status, setStatus] = useState<Employee["status"]>("active");
 
   // Dialog targets are remembered by id so they always show the latest data (and survive the close animation).
   const [formOpen, setFormOpen] = useState(false);
@@ -53,7 +52,7 @@ export function AdminEmployeesView() {
         (e) =>
           (!query || e.fullName.toLowerCase().includes(query) || e.id.toLowerCase().includes(query)) &&
           (department === "all" || e.department === department) &&
-          (status === "all" || e.status === status),
+          e.status === status,
       )
       .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   }, [db.employees, search, department, status]);
@@ -65,7 +64,7 @@ export function AdminEmployeesView() {
   const profileEmployee = byId(profileId);
   const toggleEmployee = byId(toggleId);
 
-  const filtersActive = search.trim() !== "" || department !== "all" || status !== "all";
+  const filtersActive = search.trim() !== "" || department !== "all";
   const activeCount = db.employees.filter((e) => e.status === "active").length;
 
   const openForm = (employee: Employee | null) => {
@@ -83,7 +82,6 @@ export function AdminEmployeesView() {
   const clearFilters = () => {
     setSearch("");
     setDepartment("all");
-    setStatus("all");
     pagination.setPage(1);
   };
 
@@ -119,6 +117,24 @@ export function AdminEmployeesView() {
         }
       />
 
+      <div role="group" aria-label="Which employees to show" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+        {([["active", `Active (${activeCount})`], ["inactive", `Inactive (${db.employees.length - activeCount})`]] as const).map(([key, label]) => (
+          <Button
+            key={key}
+            type="button"
+            size="sm"
+            variant={status === key ? "default" : "ghost"}
+            aria-pressed={status === key}
+            onClick={() => {
+              setStatus(key);
+              pagination.setPage(1);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+
       <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
         <header className="p-5">
           <SearchFilters active={filtersActive} onClear={clearFilters}>
@@ -143,19 +159,6 @@ export function AdminEmployeesView() {
                 ...departments.map((d) => ({ value: d, label: d })),
               ]}
             />
-            <FilterSelect
-              ariaLabel="Filter by account status"
-              value={status}
-              onValueChange={(value) => {
-                setStatus(value as StatusFilter);
-                pagination.setPage(1);
-              }}
-              options={[
-                { value: "all", label: "All accounts" },
-                { value: "active", label: "Active" },
-                { value: "inactive", label: "Inactive" },
-              ]}
-            />
           </SearchFilters>
         </header>
 
@@ -163,8 +166,8 @@ export function AdminEmployeesView() {
           <div className="border-t">
             <EmptyState
               icon={Users}
-              title="No employees match these filters"
-              description="Try a different name, department or account status, or add a new employee."
+              title={filtersActive ? "No employees match these filters" : `No ${status} employees`}
+              description={filtersActive ? "Try a different name or department." : status === "active" ? "Add a new employee to get started." : "Deactivated employees and their records appear here."}
               action={
                 <div className="flex gap-2">
                   {filtersActive && (
@@ -205,6 +208,8 @@ export function AdminEmployeesView() {
           </>
         )}
       </section>
+
+      {status === "inactive" && activeCount < db.employees.length && <EmployeeCalendar status="inactive" />}
 
       <EmployeeForm open={formOpen} onOpenChange={setFormOpen} employee={formEmployee} />
       <EmployeeProfileDialog

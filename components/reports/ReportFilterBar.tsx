@@ -152,7 +152,7 @@ export function ReportFilterBar({
             onValueChange={(employeeId) => set({ employeeId })}
             options={[
               { value: "all", label: "All employees" },
-              ...employees.map((e) => ({ value: e.id, label: `${e.fullName} (${e.id})` })),
+              ...employees.filter((e) => e.status === "active").map((e) => ({ value: e.id, label: `${e.fullName} (${e.id})` })),
             ]}
             className="sm:w-full"
           />

@@ -1,7 +1,8 @@
 "use client";
 
-import { CalendarDays, CircleX, Hourglass, Timer, TriangleAlert, UserX } from "lucide-react";
+import { CalendarDays, CircleX, Download, Hourglass, Timer, TriangleAlert, UserX } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { AttendanceCalendar } from "@/components/attendance/AttendanceCalendar";
 import { AttendanceDetailsSheet } from "@/components/attendance/AttendanceDetailsSheet";
 import { MonthSummaryPanel } from "@/components/attendance/MonthSummaryPanel";
@@ -10,26 +11,42 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { MonthYearPicker } from "@/components/shared/MonthYearPicker";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { Button } from "@/components/ui/button";
 import { useAppData } from "@/hooks/use-app-data";
+import { buildAttendanceSheet } from "@/lib/attendance-sheet";
 import type { DayEntry } from "@/lib/attendance-utils";
-import { compareMonths, monthOf } from "@/lib/date-utils";
+import { compareMonths, monthEnd, monthOf, monthStart } from "@/lib/date-utils";
+import { downloadXlsx } from "@/lib/export-utils";
 import { formatDate, formatDuration, formatMonthYear, formatUnits } from "@/lib/format";
 import { getDataWindowStart } from "@/lib/selectors/context";
 import { selectEmployeeMonth } from "@/lib/selectors/employee";
+import { buildXlsx } from "@/lib/xlsx";
 import type { MonthRef } from "@/types/common";
+import type { Employee } from "@/types/employee";
 
-/** An administrator picks one employee and reads their whole month as a calendar. */
-export function EmployeeCalendar() {
+/**
+ * An administrator picks one employee and reads their whole month as a calendar.
+ * Active and inactive employees are never mixed in one list.
+ */
+export function EmployeeCalendar({ status = "active" }: { status?: Employee["status"] }) {
   const { db, ctx, today } = useAppData();
   const current = monthOf(today);
-  const employees = useMemo(() => [...db.employees].sort((a, b) => a.fullName.localeCompare(b.fullName)), [db.employees]);
+  const former = status === "inactive";
+  const title = former ? "Inactive employee records" : "Employee calendar";
+  const employees = useMemo(
+    () => db.employees.filter((e) => e.status === status).sort((a, b) => a.fullName.localeCompare(b.fullName)),
+    [db.employees, status],
+  );
 
   const [employeeId, setEmployeeId] = useState("");
-  const [period, setPeriod] = useState<MonthRef>(current);
+  const [chosenPeriod, setPeriod] = useState<MonthRef | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const employee = employees.find((e) => e.id === employeeId) ?? employees[0];
+
+  // A former employee's records open on the month they left.
+  const period = chosenPeriod ?? (former && employee?.deactivatedOn ? monthOf(employee.deactivatedOn) : current);
 
   const earliest = useMemo(() => {
     const window = getDataWindowStart(db);
@@ -49,8 +66,8 @@ export function EmployeeCalendar() {
   if (!employee || !view) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Employee calendar" description="One employee's attendance for the month, day by day." />
-        <EmptyState title="No employees yet" description="Add an employee and their attendance calendar will appear here." />
+        <PageHeader title={title} description="One employee's attendance for the month, day by day." />
+        <EmptyState title="No active employees" description="Add an employee and their attendance calendar will appear here." />
       </div>
     );
   }
@@ -63,13 +80,38 @@ export function EmployeeCalendar() {
     setSheetOpen(true);
   };
 
+  /** One workbook, one sheet per employee. */
+  const download = (ids: string[], fileLabel: string) => {
+    const { year, month } = activePeriod;
+    const sheets = ids.flatMap((id) => buildAttendanceSheet(db, ctx, id, year, month) ?? []);
+    if (sheets.length === 0) return toast.info("Nothing to download", { description: "No one was employed in this month." });
+    downloadXlsx(`attendance-${year}-${String(month).padStart(2, "0")}-${fileLabel}.xlsx`, buildXlsx(sheets));
+  };
+  const downloadAll = () => {
+    const { year, month } = activePeriod;
+    const first = monthStart(year, month);
+    const last = monthEnd(year, month);
+    download(
+      employees.filter((e) => e.joiningDate <= last && (!e.deactivatedOn || e.deactivatedOn >= first)).map((e) => e.id),
+      former ? "inactive-employees" : "all-employees",
+    );
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Employee calendar"
+        title={title}
         description="One employee's attendance for the month, day by day. Select a day for the details."
         actions={
-          <MonthYearPicker value={activePeriod} onChange={setPeriod} min={earliest} max={current} />
+          <div className="flex flex-wrap items-center gap-2">
+            <MonthYearPicker value={activePeriod} onChange={setPeriod} min={earliest} max={current} />
+            <Button type="button" variant="outline" onClick={() => download([employee.id], employee.id)}>
+              <Download className="size-4" aria-hidden /> This employee
+            </Button>
+            <Button type="button" variant="outline" onClick={downloadAll}>
+              <Download className="size-4" aria-hidden /> All (Excel)
+            </Button>
+          </div>
         }
       />
 
@@ -84,13 +126,14 @@ export function EmployeeCalendar() {
             value={employee.id}
             onChange={(event) => {
               setEmployeeId(event.target.value);
+              setPeriod(null);
               setSheetOpen(false);
             }}
             className="h-10 w-full max-w-sm rounded-lg border border-input bg-background px-3 text-sm font-medium"
           >
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
-                {e.fullName} ({e.id}){e.status === "inactive" ? ", inactive" : ""}
+                {e.fullName} ({e.id})
               </option>
             ))}
           </select>

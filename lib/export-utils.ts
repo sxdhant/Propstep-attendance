@@ -42,6 +42,17 @@ export function downloadCsv(filename: string, csv: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export function downloadXlsx(filename: string, data: Uint8Array<ArrayBuffer>) {
+  const url = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /* ------------------------------ report builders ------------------------------ */
 
 const hoursOf = (minutes: number | null | undefined) =>

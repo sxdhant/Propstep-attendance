@@ -24,6 +24,7 @@ import { downloadCsv } from "@/lib/export-utils";
 import { formatDate, formatMonthYear, formatWeekday, pluralize } from "@/lib/format";
 import { isPayrollLocked, payrollId } from "@/lib/payroll-utils";
 import {
+  correctAttendance,
   previewBackfill,
   saveBackfill,
   type BackfillPreview,
@@ -36,6 +37,8 @@ import type { Employee } from "@/types/employee";
 /* ------------------------------- shared bits ------------------------------- */
 
 const STATUS_LABEL: Record<BackfillStatus, string> = { present: "Present", half_day: "Half day", absent: "Absent", week_off: "Week off", comp_off: "Comp-off" };
+/** A day the employee checked in themselves is saved as a correction, which is audited. */
+const CORRECTION_REASON = "Edited under Add past attendance";
 const toClock = (iso: string) => {
   const p = getIstParts(new Date(iso));
   return `${p.hour}:${p.minute}`;
@@ -46,7 +49,7 @@ function employeesInMonth(employees: Employee[], year: number, month: number): E
   const first = `${year}-${String(month).padStart(2, "0")}-01`;
   const last = `${year}-${String(month).padStart(2, "0")}-31`;
   return employees
-    .filter((e) => e.joiningDate <= last && (!e.deactivatedOn || e.deactivatedOn >= first))
+    .filter((e) => e.status === "active" && e.joiningDate <= last && (!e.deactivatedOn || e.deactivatedOn >= first))
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
 }
 
@@ -75,10 +78,10 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
         else if (!entry.isEmployed) blocked = "Not employed";
         else if (entry.kind === "weekly_off") blocked = "Weekly off";
         else if (entry.isFuture || entry.isToday) blocked = "Not yet";
-        else if (real) blocked = "Recorded by check-in";
+        else if (real && (record.status === "week_off" || record.status === "comp_off")) blocked = "Day off";
         else if (locked) blocked = "Payroll finalized";
         const holiday = entry.kind === "holiday" ? (entry.holidayName ?? "Holiday") : null;
-        return { date, blocked, record, holiday };
+        return { date, blocked, record, holiday, real };
       }),
     [dates, db.attendance, employee, ctx, locked],
   );
@@ -86,10 +89,11 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
   const initial = useMemo(() => {
     const map: Record<DateKey, Cell> = {};
     for (const { date, blocked, record } of days) {
-      if (blocked || !record || record.remarks !== BACKFILL_REMARK) map[date] = { status: "", checkIn: "", checkOut: "" };
+      if (blocked || !record) map[date] = { status: "", checkIn: "", checkOut: "" };
       else
         map[date] = {
-          status: record.status === "half_day" ? "half_day" : record.status === "week_off" ? "week_off" : record.status === "comp_off" ? "comp_off" : "present",
+          // A day still missing its check-out has no status yet.
+          status: record.status === "incomplete" || record.status === "in_progress" ? "" : record.status,
           checkIn: record.checkIn ? toClock(record.checkIn) : "",
           checkOut: record.checkOut ? toClock(record.checkOut) : "",
         };
@@ -109,7 +113,7 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
   });
 
   const editable = days.filter((d) => !d.blocked);
-  const workingDays = editable.filter((d) => !d.holiday);
+  const workingDays = editable.filter((d) => !d.holiday && !d.real);
   const compOff = useMemo(
     () => computeCompOffBalance(Object.values(db.attendance).filter((a) => a.employeeId === employee.id), ctx.holidays),
     [db.attendance, employee.id, ctx.holidays],
@@ -128,7 +132,8 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
     });
 
   const save = async () => {
-    const entries: BackfillEntry[] = dirtyDates.map((date) => {
+    const realRecords = new Map(days.filter((d) => d.real).map((d) => [d.date, d.record]));
+    const entries: BackfillEntry[] = dirtyDates.filter((d) => !realRecords.has(d)).map((date) => {
       const c = cells[date];
       const status: BackfillStatus = c.status || "absent"; // a day that had a saved status and was cleared
       return {
@@ -139,25 +144,61 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
         ...(status !== "absent" && status !== "week_off" && status !== "comp_off" && c.checkOut ? { checkOut: c.checkOut } : {}),
       };
     });
+    const corrections = dirtyDates.filter((d) => realRecords.has(d));
+
+    // Check everything before saving anything.
+    const errors: Record<DateKey, string> = {};
+    for (const date of corrections) {
+      const c = cells[date];
+      if (!c.status) errors[date] = "Choose Present, Half day or Absent.";
+      else if (c.status !== "absent" && (!c.checkIn || !c.checkOut)) errors[date] = "Enter both the check-in and check-out time.";
+      else if (c.status !== "absent" && c.checkOut <= c.checkIn) errors[date] = "Check-out must be after check-in.";
+    }
     setSaving(true);
     setRowErrors({});
-    const check = await previewBackfill(entries);
-    if (!check.ok) {
-      setSaving(false);
-      return toast.error("Couldn't check the entries", { description: check.error });
-    }
-    if (check.data.summary.errors > 0) {
-      setSaving(false);
-      const errors: Record<DateKey, string> = {};
+    if (entries.length > 0) {
+      const check = await previewBackfill(entries);
+      if (!check.ok) {
+        setSaving(false);
+        return toast.error("Couldn't check the entries", { description: check.error });
+      }
       for (const r of check.data.results) if (!r.ok && r.error) errors[r.date] = r.error;
+    }
+    if (Object.keys(errors).length > 0) {
+      setSaving(false);
       setRowErrors(errors);
       return toast.error("Some days can't be saved", { description: "Fix the highlighted rows and try again. Nothing was saved." });
     }
-    const result = await saveBackfill(entries);
+
+    let saved = 0;
+    let cleared = 0;
+    if (entries.length > 0) {
+      const result = await saveBackfill(entries);
+      if (!result.ok) {
+        setSaving(false);
+        return toast.error("Couldn't save", { description: result.error });
+      }
+      saved = result.data.created + result.data.updated;
+      cleared = result.data.cleared;
+    }
+    for (const date of corrections) {
+      const c = cells[date];
+      const status = c.status as "present" | "half_day" | "absent";
+      const result = await correctAttendance(realRecords.get(date)!.id, {
+        status,
+        ...(status !== "absent" ? { checkIn: c.checkIn, checkOut: c.checkOut } : {}),
+        reason: CORRECTION_REASON,
+      });
+      if (result.ok) saved++;
+      else errors[date] = result.error;
+    }
     setSaving(false);
-    if (!result.ok) return toast.error("Couldn't save", { description: result.error });
+    if (Object.keys(errors).length > 0) {
+      setRowErrors(errors);
+      return toast.error("Some days weren't saved", { description: "The highlighted rows failed. Your other changes were saved." });
+    }
     toast.success(`Saved ${employee.fullName}'s ${formatMonthYear(year, month)} attendance`, {
-      description: `${pluralize(result.data.created + result.data.updated, "day")} saved${result.data.cleared ? `, ${result.data.cleared} cleared` : ""}. Days are approved automatically.`,
+      description: `${pluralize(saved, "day")} saved${cleared ? `, ${cleared} cleared` : ""}. Days are approved automatically.`,
     });
     onSaved();
   };
@@ -198,7 +239,7 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
             </tr>
           </thead>
           <tbody className="divide-y">
-            {days.map(({ date, blocked, holiday }) => {
+            {days.map(({ date, blocked, holiday, real }) => {
               const c = cells[date];
               const worked = c.status === "present" || c.status === "half_day";
               const error = rowErrors[date];
@@ -208,6 +249,7 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
                     <span className="font-medium text-foreground">{formatDate(date, "short")}</span>{" "}
                     <span className="text-muted-foreground">{formatWeekday(date)}</span>
                     {holiday && <span className="mt-0.5 block text-xs text-violet-600">{holiday}: working today earns a comp-off</span>}
+                    {real && !blocked && <span className="mt-0.5 block text-xs text-muted-foreground">Recorded by check-in</span>}
                   </td>
                   {blocked ? (
                     <td colSpan={3} className="px-4 py-2 text-xs">{blocked}</td>
@@ -222,7 +264,7 @@ function MonthGrid({ employee, year, month, onSaved }: { employee: Employee; yea
                           className="h-9 w-36 rounded-md border bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                         >
                           {!initial[date].status && <option value="">Not set</option>}
-                          {(holiday ? (["present", "half_day", "absent"] as const) : (["present", "half_day", "absent", "week_off", "comp_off"] as const)).map((s) => (
+                          {(holiday || real ? (["present", "half_day", "absent"] as const) : (["present", "half_day", "absent", "week_off", "comp_off"] as const)).map((s) => (
                             <option key={s} value={s}>{STATUS_LABEL[s]}</option>
                           ))}
                         </select>

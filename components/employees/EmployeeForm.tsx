@@ -46,6 +46,7 @@ function EmployeeFormBody({ employee, onDone }: { employee: Employee | null; onD
           department: employee.department,
           designation: employee.designation,
           joiningDate: employee.joiningDate,
+          lastWorkingDay: employee.lastWorkingDay ?? "",
           monthlyBasicSalary: employee.monthlyBasicSalary,
           status: employee.status,
         }
@@ -57,6 +58,7 @@ function EmployeeFormBody({ employee, onDone }: { employee: Employee | null; onD
           department: "",
           designation: "",
           joiningDate: today,
+          lastWorkingDay: "",
           monthlyBasicSalary: NaN,
           status: "active",
         },
@@ -72,6 +74,7 @@ function EmployeeFormBody({ employee, onDone }: { employee: Employee | null; onD
       department: values.department,
       designation: values.designation,
       joiningDate: values.joiningDate,
+      lastWorkingDay: values.lastWorkingDay ? values.lastWorkingDay : null,
       monthlyBasicSalary: values.monthlyBasicSalary,
       status: values.status,
     });
@@ -156,6 +159,24 @@ function EmployeeFormBody({ employee, onDone }: { employee: Employee | null; onD
               )}
             />
           </div>
+
+          {editing && (
+            <Controller
+              name="lastWorkingDay"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="emp-last-day">Last working day</FieldLabel>
+                  <Input {...field} value={field.value ?? ""} id="emp-last-day" type="date" aria-invalid={fieldState.invalid} />
+                  {fieldState.invalid ? (
+                    <FieldError errors={[fieldState.error]} />
+                  ) : (
+                    <FieldDescription>Only administrators can see this. Leave empty if the employee isn&apos;t leaving.</FieldDescription>
+                  )}
+                </Field>
+              )}
+            />
+          )}
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Controller

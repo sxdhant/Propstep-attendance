@@ -26,7 +26,7 @@ export async function GET() {
   const auth = await requireUser("admin");
   if ("response" in auth) return auth.response;
   const rows = await query(`SELECT ${EMPLOYEE_COLUMNS} FROM employees ORDER BY full_name`);
-  return success(rows.map((row) => toEmployee(row as never)));
+  return success(rows.map((row) => toEmployee(row as never, true)));
 }
 
 /**
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       [input.email, passwordHash, id],
       tx,
     );
-    return success({ employee: toEmployee(row as never), temporaryPassword }, 201);
+    return success({ employee: toEmployee(row as never, true), temporaryPassword }, 201);
   });
 
   if (result.ok) await audit("employee.created", { actorUserId: auth.user.userId, target: input.email });

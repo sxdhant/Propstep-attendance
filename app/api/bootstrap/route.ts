@@ -60,7 +60,7 @@ export async function GET() {
   const photos = new Map(photoRows.map((r) => [r.owner_id, avatarUrl(r.owner_id, r.v)]));
 
   const employees = employeeRows.map((row) => {
-    const e = toEmployee(row as never);
+    const e = toEmployee(row as never, isAdmin);
     const photoUrl = photos.get(e.id);
     return photoUrl ? { ...e, photoUrl } : e;
   });

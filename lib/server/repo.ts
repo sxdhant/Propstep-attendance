@@ -19,6 +19,7 @@ interface EmployeeRow {
   monthly_basic_salary: number;
   status: Employee["status"];
   deactivated_on: string | null;
+  last_working_day?: string | null;
   profile: Employee["profile"] | null;
 }
 
@@ -49,9 +50,10 @@ interface NotificationRow {
 }
 
 export const EMPLOYEE_COLUMNS =
-  "id, full_name, email, phone, department, designation, joining_date, monthly_basic_salary, status, deactivated_on, profile";
+  "id, full_name, email, phone, department, designation, joining_date, monthly_basic_salary, status, deactivated_on, last_working_day::text AS last_working_day, profile";
 
-export function toEmployee(row: EmployeeRow): Employee {
+/** `admin` includes admin-only fields such as the last working day; employees never receive them. */
+export function toEmployee(row: EmployeeRow, admin = false): Employee {
   return {
     id: row.id,
     fullName: row.full_name,
@@ -63,6 +65,7 @@ export function toEmployee(row: EmployeeRow): Employee {
     monthlyBasicSalary: row.monthly_basic_salary,
     status: row.status,
     ...(row.deactivated_on ? { deactivatedOn: row.deactivated_on } : {}),
+    ...(admin && row.last_working_day ? { lastWorkingDay: row.last_working_day } : {}),
     ...(row.profile ? { profile: row.profile } : {}),
   };
 }
@@ -114,13 +117,13 @@ export async function loadHolidayMap(db?: Queryable): Promise<Record<string, str
   return map;
 }
 
-export async function findEmployee(id: string, db?: Queryable, lock = false): Promise<Employee | null> {
+export async function findEmployee(id: string, db?: Queryable, lock = false, admin = false): Promise<Employee | null> {
   const row = await queryOne<EmployeeRow>(
     `SELECT ${EMPLOYEE_COLUMNS} FROM employees WHERE id = $1${lock ? " FOR UPDATE" : ""}`,
     [id],
     db,
   );
-  return row ? toEmployee(row) : null;
+  return row ? toEmployee(row, admin) : null;
 }
 
 export async function addNotification(

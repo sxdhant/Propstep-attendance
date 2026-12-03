@@ -54,8 +54,13 @@ export function createEmployeeSchema(existing: Employee[], editingId?: string) {
         .min(1000, "Monthly basic salary must be at least 1,000.")
         .max(10_000_000, "Monthly basic salary looks too high. Check the amount."),
       status: z.enum(["active", "inactive"]),
+      /** Admin-only. Empty means not set. */
+      lastWorkingDay: z.string().optional(),
     })
     .superRefine((values, ctx) => {
+      if (values.lastWorkingDay && values.lastWorkingDay < values.joiningDate) {
+        ctx.addIssue({ code: "custom", path: ["lastWorkingDay"], message: "The last working day can't be before the joining date." });
+      }
       if (!editingId) {
         const id = (values.id ?? "").trim();
         if (id.length < 2) {

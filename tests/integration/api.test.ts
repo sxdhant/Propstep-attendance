@@ -301,6 +301,27 @@ describeIf("API (live server)", () => {
       expect((await set("June")).status).toBe(400);
     });
 
+    it("keeps the last working day visible to administrators only", async () => {
+      const joined = (await admin.req("GET", `/api/employees/${id}`)).json.data.joiningDate as string;
+      expect((await admin.req("PATCH", `/api/employees/${id}`, { lastWorkingDay: "2000-01-01" })).status).toBe(422); // before joining
+      expect((await admin.req("PATCH", `/api/employees/${id}`, { lastWorkingDay: "2026-02-31" })).status).toBe(422);
+      const set = await admin.req("PATCH", `/api/employees/${id}`, { lastWorkingDay: "2027-03-31" });
+      expect(set.json.data.lastWorkingDay).toBe("2027-03-31");
+      expect(joined < "2027-03-31").toBe(true);
+      const list = (await admin.req("GET", "/api/employees")).json.data as Array<{ id: string; lastWorkingDay?: string }>;
+      expect(list.find((e) => e.id === id)?.lastWorkingDay).toBe("2027-03-31");
+
+      const own = new Client();
+      await own.login(email, "Another-Strong-Pass-9");
+      const mine = (await own.req("GET", "/api/bootstrap")).json.data.db.employees[0];
+      expect(mine.id).toBe(id);
+      expect(mine).not.toHaveProperty("lastWorkingDay");
+      expect((await own.req("GET", `/api/employees/${id}`)).json.data).not.toHaveProperty("lastWorkingDay");
+      expect((await own.req("PATCH", `/api/employees/${id}`, { lastWorkingDay: "2027-01-01" })).status).toBe(403);
+
+      expect((await admin.req("PATCH", `/api/employees/${id}`, { lastWorkingDay: null })).json.data).not.toHaveProperty("lastWorkingDay");
+    });
+
     it("deactivating an employee ends their sessions and blocks sign-in", async () => {
       const live = new Client();
       await live.login(email, "Another-Strong-Pass-9");

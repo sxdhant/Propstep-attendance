@@ -17,6 +17,8 @@ export interface Employee {
   status: AccountStatus;
   /** Set when the account is deactivated; attendance is not expected after this date. */
   deactivatedOn?: DateKey;
+  /** Admin-only. The server never sends it to the employee it belongs to. */
+  lastWorkingDay?: DateKey;
   /** Filled in by the employee after the account is created. Absent until they start. */
   profile?: EmployeeProfile;
   /** Versioned URL of the profile photo, when one has been uploaded. */

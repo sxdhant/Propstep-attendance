@@ -14,6 +14,7 @@ const patch = z
     monthlyBasicSalary: z.number().positive().max(10_000_000),
     joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid joining date."),
     status: z.enum(["active", "inactive"]),
+    lastWorkingDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid last working day.").nullable(),
   })
   .partial();
 
@@ -23,7 +24,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/employees/[
   const { id } = await ctx.params;
   // Employees may only read themselves.
   if (auth.user.role === "employee" && auth.user.refId !== id) return failure("You don't have permission to do that.", 403);
-  const employee = await findEmployee(id);
+  const employee = await findEmployee(id, undefined, false, auth.user.role === "admin");
   return employee ? success(employee) : failure("Employee not found.", 404);
 }
 
@@ -38,7 +39,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/employees/
   if (!parsed.success) return failure(parsed.error.issues[0]?.message ?? "Invalid employee details.");
 
   const result = await transaction(async (tx) => {
-    const current = await findEmployee(id, tx, true);
+    const current = await findEmployee(id, tx, true, true);
     if (!current) return failure("Employee not found.", 404);
     const next = { ...current, ...parsed.data };
     if (next.email.toLowerCase() !== current.email.toLowerCase()) {
@@ -59,6 +60,17 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/employees/
       }
     }
 
+    if (parsed.data.lastWorkingDay) {
+      const when = new Date(`${parsed.data.lastWorkingDay}T00:00:00Z`);
+      if (Number.isNaN(when.getTime()) || when.toISOString().slice(0, 10) !== parsed.data.lastWorkingDay) {
+        return failure("Choose a valid last working day.", 422);
+      }
+      if (parsed.data.lastWorkingDay < next.joiningDate) {
+        return failure("The last working day can't be before the joining date.", 422);
+      }
+    }
+    await query("UPDATE employees SET last_working_day = $1 WHERE id = $2", [next.lastWorkingDay ?? null, id], tx);
+
     await query(
       `UPDATE employees SET full_name=$1, phone=$2, department=$3, designation=$4, monthly_basic_salary=$5, status=$6, email=$8, joining_date=$9,
          deactivated_on = CASE WHEN $6 = 'inactive' THEN COALESCE(deactivated_on, current_date) ELSE NULL END
@@ -72,7 +84,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/employees/
     if (inactive) {
       await query("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role='employee' AND ref_id = $1)", [id], tx);
     }
-    return success(await findEmployee(id, tx));
+    return success(await findEmployee(id, tx, false, true));
   });
 
   if (result.ok) {

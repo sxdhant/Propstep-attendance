@@ -2,7 +2,8 @@ import { call } from "@/lib/services/core";
 import type { ServiceResult } from "@/types/common";
 import type { AccountStatus, Employee, EmployeeInput } from "@/types/employee";
 
-export type EmployeePatch = Partial<Omit<EmployeeInput, "id">>;
+/** `lastWorkingDay: null` clears it. */
+export type EmployeePatch = Partial<Omit<EmployeeInput, "id" | "lastWorkingDay">> & { lastWorkingDay?: string | null };
 
 /** The server assigns the employee ID and returns a one-time temporary password. */
 export interface CreatedEmployee {

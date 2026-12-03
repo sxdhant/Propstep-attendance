@@ -125,6 +125,7 @@ export function EmployeeProfileDialog({ employee, open, onOpenChange, onEdit }: 
                 }
               />
               <Fact label="Monthly basic salary" value={formatCurrency(employee.monthlyBasicSalary)} />
+              <Fact label="Last working day" value={employee.lastWorkingDay ? formatDate(employee.lastWorkingDay) : "Not set"} />
               {employee.deactivatedOn && <Fact label="Deactivated on" value={formatDate(employee.deactivatedOn)} />}
             </dl>
 
